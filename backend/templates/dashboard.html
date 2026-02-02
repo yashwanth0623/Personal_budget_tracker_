@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Budget Tracker Dashboard</title>
+
+  <!-- Link external CSS and JS -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='script.js') }}"></script>
+
+  <style>
+    body { font-family: Arial; background-color: #f4f4f4; padding: 20px; }
+    .section {
+      background: white; padding: 20px; margin: 20px auto;
+      width: 90%; max-width: 600px; border-radius: 8px; box-shadow: 0 0 10px #ccc;
+    }
+    input, select, button { width: 100%; padding: 10px; margin: 8px 0; }
+  </style>
+</head>
+
+<body>
+
+<h1>Dashboard</h1>
+
+<!-- Add Category -->
+<div class="section">
+  <h2>Add Category</h2>
+  <form id="categoryForm">
+    <input type="text" id="categoryName" placeholder="Category Name" required>
+    <select id="categoryType" required>
+      <option value="">Select Type</option>
+      <option value="income">Income</option>
+      <option value="expense">Expense</option>
+    </select>
+    <button type="submit">Add Category</button>
+  </form>
+</div>
+
+<!-- Add Entry -->
+<div class="section">
+  <h2>Add Entry</h2>
+  <form id="entryForm">
+    <select id="entryCategory" required></select>
+    <input type="number" id="entryAmount" placeholder="Amount" required>
+    <input type="date" id="entryDate" required>
+    <input type="text" id="entryDescription" placeholder="Description">
+    <button type="submit">Add Entry</button>
+  </form>
+</div>
+
+<!-- Set Budget -->
+<div class="section">
+  <h2>Set Budget</h2>
+  <form id="budgetForm">
+    <select id="budgetCategory" required></select>
+    <input type="month" id="budgetMonth" required>
+    <input type="number" id="budgetAmount" placeholder="Target Amount" required>
+    <button type="submit">Set Budget</button>
+  </form>
+</div>
+
+<!-- Settings -->
+<div class="section">
+  <h2>Settings</h2>
+  <form id="settingsForm">
+    <input type="text" id="currency" placeholder="Currency (e.g. USD)">
+    <input type="text" id="timezone" placeholder="Timezone (e.g. UTC)">
+    <button type="submit">Save Settings</button>
+  </form>
+</div>
+
+<!-- Monthly Summary -->
+<div class="section">
+  <button onclick="window.location.href='monthly_summary.html'">View Monthly Summary</button>
+</div>
+
+<script>
+function loadCategories() {
+  fetch(`http://127.0.0.1:5000/categories/${userId}`)
+    .then(res => res.json())
+    .then(data => {
+      const entryCat = document.getElementById('entryCategory');
+      const budgetCat = document.getElementById('budgetCategory');
+      entryCat.innerHTML = '<option value="">Select Category</option>';
+      budgetCat.innerHTML = '<option value="">Select Category</option>';
+
+      data.forEach(cat => {
+        const option = `<option value="${cat.id}">${cat.name} (${cat.type})</option>`;
+        entryCat.innerHTML += option;
+        budgetCat.innerHTML += option;
+      });
+    });
+}
+document.getElementById('budgetForm').addEventListener('submit', e => {
+  e.preventDefault();
+
+  const categoryId = document.getElementById('budgetCategory').value;
+  const month = document.getElementById('budgetMonth').value;
+  const amount = document.getElementById('budgetAmount').value;
+
+  if (!categoryId || !month || !amount) {
+    alert("Please fill in all fields.");
+    return;
+  }
+
+  fetch('http://127.0.0.1:5000/set-budget', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      user_id: userId,
+      category_id: parseInt(categoryId),
+      month: month,
+      target_amount: parseFloat(amount)
+    })
+  })
+  .then(res => res.json())
+  .then(data => {
+    alert(data.message || "Budget set!");
+  })
+  .catch(err => alert("Error: " + err.message));
+});
+
+
+  document.getElementById('categoryForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const name = document.getElementById('categoryName').value;
+    const type = document.getElementById('categoryType').value;
+    fetch('http://127.0.0.1:5000/add-category', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user_id: userId, name, type })
+    }).then(res => res.json()).then(data => {
+      alert(data.message);
+      loadCategories();
+    });
+  });
+
+  document.getElementById('entryForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const payload = {
+      user_id: userId,
+      category_id: document.getElementById('entryCategory').value,
+      amount: document.getElementById('entryAmount').value,
+      date: document.getElementById('entryDate').value,
+      description: document.getElementById('entryDescription').value
+    };
+    fetch('http://127.0.0.1:5000/add-entry', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(res => res.json()).then(data => alert(data.message));
+  });
+
+  document.getElementById('budgetForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const payload = {
+      user_id: userId,
+      category_id: document.getElementById('budgetCategory').value,
+      month: document.getElementById('budgetMonth').value,
+      target_amount: document.getElementById('budgetAmount').value
+    };
+    fetch('http://127.0.0.1:5000/set-budget', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(res => res.json()).then(data => alert(data.message));
+  });
+
+  document.getElementById('settingsForm').addEventListener('submit', e => {
+    e.preventDefault();
+    fetch('http://127.0.0.1:5000/update-settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        user_id: userId,
+        currency: document.getElementById('currency').value,
+        timezone: document.getElementById('timezone').value
+      })
+    }).then(res => res.json()).then(data => alert(data.message));
+  });
+
+  window.onload = loadCategories;
+</script>
+
+</body>
+</html>
